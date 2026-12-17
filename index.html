@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piloto — Fluxo de recompra Thermavie</title>
+<meta name="description" content="Piloto visual de acompanhamento pós-venda dos encapsulados Thermavie: barras de duração de cada suplemento, kits, linha do tempo de 30 dias com contatos do vendedor, tipos de abordagem e pendências. Por Nexor.">
+<style>
+  :root { --fg:#1d1d1f; --mut:#6b6b70; --bg:#f7f7f5; --card:#ffffff; --line:#e4e4e7; --acc:#0f766e; --acc2:#14b8a6; --warn:#d97706; --ok:#15803d; --bad:#dc2626; --soft:#f1f5f4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#ececef; --mut:#9ca3af; --bg:#17171a; --card:#1f1f24; --line:#33333a; --acc:#2dd4bf; --acc2:#5eead4; --warn:#fbbf24; --ok:#4ade80; --bad:#f87171; --soft:#22292b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 22px 16px 56px; }
+  h1 { font-size: 1.45rem; margin: 4px 0 14px; }
+  h2 { font-size: 1rem; margin: 30px 0 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .kpi b { display:block; font-size:1.6rem; }
+  .kpi span { font-size:.8rem; color:var(--mut); }
+
+  /* barras */
+  .bar-row { display:grid; grid-template-columns: 150px 1fr 70px; align-items:center; gap:12px; margin: 10px 0; }
+  .bar-row .nm { font-size:.9rem; font-weight:600; }
+  .track { height: 14px; background: var(--soft); border-radius: 99px; overflow:hidden; }
+  .fill { height:100%; border-radius:99px; }
+  .days { font-size:.9rem; font-weight:700; text-align:right; }
+  .unk { font-size:.8rem; color:var(--bad); font-weight:700; text-align:right; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.8rem; color:var(--mut); margin-top:8px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+
+  /* kits */
+  .kits { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+  .kit h3 { margin:0 0 10px; font-size:1.02rem; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .chip { display:inline-block; font-size:.78rem; padding:4px 9px; border-radius:99px; background:var(--soft); margin:2px 4px 2px 0; }
+  .chip.warn { outline: 1px dashed var(--warn); }
+  .chip.unk { outline: 1px dashed var(--bad); }
+  .pill { font-size:.78rem; font-weight:700; padding:4px 10px; border-radius:99px; background: color-mix(in srgb, var(--acc) 18%, transparent); color: var(--acc); white-space:nowrap; }
+  .strip { position:relative; height: 26px; margin-top: 14px; }
+  .strip .base { position:absolute; left:0; right:0; top: 11px; height: 4px; background: var(--line); border-radius:4px; }
+  .strip .mk { position:absolute; top:4px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background: var(--acc); border: 3px solid var(--card); }
+  .strip .lb { position:absolute; top:-12px; font-size:.7rem; color:var(--mut); transform: translateX(-50%); white-space:nowrap; }
+  .strip .end { position:absolute; right:0; top:-12px; font-size:.7rem; color:var(--mut); }
+
+  /* linha do tempo */
+  .tl svg { width:100%; height:auto; display:block; }
+  .tl text { font-family: inherit; fill: var(--fg); }
+  .tl .sm { fill: var(--mut); font-size: 11px; }
+
+  /* cards de etapas */
+  .steps { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .st { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; border-top: 4px solid var(--acc); }
+  .st.warn { border-top-color: var(--warn); }
+  .st.bad { border-top-color: var(--bad); }
+  .st.gray { border-top-color: var(--mut); }
+  .st .d { font-size:.75rem; color:var(--mut); font-weight:700; }
+  .st h4 { margin: 2px 0 8px; font-size:.95rem; }
+  .bub { background: var(--soft); border-radius: 12px 12px 12px 2px; padding:8px 10px; font-size:.82rem; }
+  .tg { display:inline-block; margin-top:8px; font-size:.7rem; font-weight:700; padding:3px 8px; border-radius:99px; background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc); }
+
+  /* desvios */
+  .dev { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .dv { border-radius:14px; padding:14px; color:#fff; min-height: 110px; }
+  .dv b { display:block; font-size:.98rem; margin-bottom:6px; }
+  .dv span { font-size:.82rem; opacity:.95; }
+  .dv.a { background: var(--bad); }
+  .dv.b { background: var(--warn); }
+  .dv.c { background: #6366f1; }
+  .dv.d { background: var(--mut); }
+
+  /* abordagens */
+  .ab { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  .ab div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .ab b { font-size:.9rem; display:block; margin-bottom:6px; }
+  .ab i { font-style:normal; font-size:.78rem; color:var(--mut); }
+
+  /* pendências */
+  .pend { display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; }
+  .pd { display:flex; gap:10px; align-items:flex-start; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:.88rem; }
+  .pd i { width:12px; height:12px; border-radius:50%; margin-top:5px; flex:none; }
+
+  .foot { font-size:.78rem; color:var(--mut); margin-top:10px; }
+
+  /* insights */
+  .ins { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; }
+  .in { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .in .n { font-size:1.6rem; font-weight:800; color:var(--acc); line-height:1.1; }
+  .in b { display:block; font-size:.95rem; margin:6px 0 4px; }
+  .in span { font-size:.82rem; color:var(--mut); }
+
+  /* conteúdos */
+  .cont { display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; }
+  .ct { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .ct .fmt { font-size:.72rem; font-weight:700; color:var(--acc); text-transform:uppercase; letter-spacing:.04em; }
+  .ct .etp { font-size:.72rem; color:var(--mut); margin-left:6px; }
+  .ct h4 { margin:6px 0 4px; font-size:.98rem; }
+  .ct p { margin:0; font-size:.85rem; color:var(--mut); }
+  .ct .cuid { margin-top:8px; font-size:.8rem; color:var(--warn); }
+
+  @media (max-width: 860px) {
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .dev { grid-template-columns: repeat(2, 1fr); }
+    .ab { grid-template-columns: repeat(2, 1fr); }
+    .kits, .pend { grid-template-columns: 1fr; }
+    .ins { grid-template-columns: repeat(2, 1fr); }
+    .cont { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .steps, .ab, .dev, .ins { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 110px 1fr 60px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Recompra dos encapsulados Thermavie · piloto</h1>
+
+  <div class="kpis">
+    <div class="kpi"><b>4</b><span>kits montados</span></div>
+    <div class="kpi"><b>30</b><span>dias de ciclo</span></div>
+    <div class="kpi"><b>3</b><span>dados divergentes</span></div>
+    <div class="kpi"><b>2</b><span>sem dado de prazo</span></div>
+  </div>
+
+  <h2>Insights</h2>
+  <div class="ins">
+    <div class="in"><div class="n">3 de 4</div><b>kits usam Penta Magnésio</b><span>Ajustar o prazo dele resolve a maior parte do calendário.</span></div>
+    <div class="in"><div class="n">dia 13</div><b>Beleza acaba primeiro</b><span>O colágeno define a recompra, cerca de 2 semanas antes dos outros kits.</span></div>
+    <div class="in"><div class="n">3</div><b>kits com nome Clinoage</b><span>Confirmar a marca antes de gravar ou anunciar. Pode ser erro de cadastro.</span></div>
+    <div class="in"><div class="n">2</div><b>kits sem prazo fechado</b><span>Sono Profundo e Bem-Estar dependem da melatonina e da B12.</span></div>
+    <div class="in"><div class="n">8</div><b>momentos de conteúdo por ciclo</b><span>Cada etapa do fluxo vira um vídeo. Dá para planejar o mês inteiro.</span></div>
+  </div>
+
+  <h2>Quanto dura cada produto</h2>
+  <div class="card">
+    <div class="bar-row"><div class="nm">Creatina</div><div class="track"><div class="fill" style="width:100%;background:var(--warn)"></div></div><div class="days">60</div></div>
+    <div class="bar-row"><div class="nm">Ômega 3</div><div class="track"><div class="fill" style="width:50%;background:var(--bad)"></div></div><div class="days">30*</div></div>
+    <div class="bar-row"><div class="nm">Skin Hair</div><div class="track"><div class="fill" style="width:50%;background:var(--bad)"></div></div><div class="days">30*</div></div>
+    <div class="bar-row"><div class="nm">Penta Magnésio</div><div class="track"><div class="fill" style="width:50%;background:var(--ok)"></div></div><div class="days">30</div></div>
+    <div class="bar-row"><div class="nm">Colágeno</div><div class="track"><div class="fill" style="width:22%;background:var(--warn)"></div></div><div class="days">13</div></div>
+    <div class="bar-row"><div class="nm">Melatonina</div><div class="track"></div><div class="unk">sem dado</div></div>
+    <div class="bar-row"><div class="nm">Vitamina B12</div><div class="track"></div><div class="unk">sem dado</div></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--ok)"></i>confirmado</span>
+      <span><i class="dot" style="background:var(--warn)"></i>dose a confirmar</span>
+      <span><i class="dot" style="background:var(--bad)"></i>divergente</span>
+    </div>
+    <p class="foot">* Premissa usada: Ômega com 60 cáps. (site) e Skin Hair com 90 cáps. (mensagem). Se for 45 dias no Ômega ou 20 no Skin Hair, muda o prazo.</p>
+  </div>
+
+  <h2>Como os kits estão montados</h2>
+  <div class="kits">
+    <div class="card kit">
+      <h3>Beleza <span class="pill">contato dia 10–12</span></h3>
+      <span class="chip">Colágeno 200 g</span><span class="chip">Skin Hair</span><span class="chip">Ômega 3</span>
+      <div class="strip"><div class="base"></div><div class="mk" style="left:43%"></div><span class="lb" style="left:43%">dia 13</span><span class="end">30</span></div>
+    </div>
+    <div class="card kit">
+      <h3>Performance <span class="pill">contato dia 24</span></h3>
+      <span class="chip">Creatina 300 g</span><span class="chip">Penta Magnésio</span><span class="chip">Ômega 3</span>
+      <div class="strip"><div class="base"></div><div class="mk" style="left:100%"></div><span class="lb" style="left:92%">dia 30</span><span class="end">60</span></div>
+    </div>
+    <div class="card kit">
+      <h3>Sono Profundo <span class="pill">contato dia 24</span></h3>
+      <span class="chip">Melatonina</span><span class="chip">Penta Magnésio</span>
+      <div class="strip"><div class="base"></div><div class="mk" style="left:100%"></div><span class="lb" style="left:92%">dia 30</span><span class="end">?</span></div>
+    </div>
+    <div class="card kit">
+      <h3>Bem-Estar <span class="pill">contato dia 24</span></h3>
+      <span class="chip">Penta Magnésio</span><span class="chip">Ômega 3</span><span class="chip unk">Vitamina B12</span>
+      <div class="strip"><div class="base"></div><div class="mk" style="left:100%"></div><span class="lb" style="left:92%">dia 30</span><span class="end">?</span></div>
+    </div>
+  </div>
+  <p class="foot">Regra do piloto: o kit acaba quando acaba o primeiro item, então o contato segue o item mais curto.</p>
+
+  <h2>Linha do tempo de 30 dias</h2>
+  <div class="card tl">
+    <svg viewBox="0 0 1000 230" role="img" aria-label="Linha do tempo: Dia 0 boas-vindas, Dia 3 recebimento, Dia 7 educativa, Dia 10 check-in de uso, Dia 18 escuta, Dia 21 reconhecimento, Dia 24 antecipação, Dia 28 oferta, Dia 30 fim do ciclo">
+      <line x1="60" y1="115" x2="940" y2="115" style="stroke:var(--line)" stroke-width="6" stroke-linecap="round"/>
+      <g>
+        <circle cx="60" cy="115" r="11" style="fill:var(--acc)"/>
+        <text x="60" y="66" text-anchor="middle" font-size="15" font-weight="700">Dia 0</text>
+        <text x="60" y="86" text-anchor="middle" font-size="12">Boas-vindas</text>
+      </g>
+      <g>
+        <circle cx="265" cy="115" r="9" style="fill:var(--acc)"/>
+        <text x="265" y="66" text-anchor="middle" font-size="15" font-weight="700">Dia 7</text>
+        <text x="265" y="86" text-anchor="middle" font-size="12">Educativa</text>
+      </g>
+      <g>
+        <circle cx="588" cy="115" r="9" style="fill:var(--acc)"/>
+        <text x="588" y="66" text-anchor="middle" font-size="15" font-weight="700">Dia 18</text>
+        <text x="588" y="86" text-anchor="middle" font-size="12">Escuta</text>
+      </g>
+      <g>
+        <circle cx="764" cy="115" r="9" style="fill:var(--warn)"/>
+        <text x="764" y="66" text-anchor="middle" font-size="15" font-weight="700">Dia 24</text>
+        <text x="764" y="86" text-anchor="middle" font-size="12">Antecipação</text>
+      </g>
+      <g>
+        <circle cx="940" cy="115" r="11" style="fill:var(--mut)"/>
+        <text x="940" y="66" text-anchor="middle" font-size="15" font-weight="700">Dia 30</text>
+        <text x="940" y="86" text-anchor="middle" font-size="12">Fim</text>
+      </g>
+      <g>
+        <circle cx="148" cy="115" r="9" style="fill:var(--acc)"/>
+        <text x="148" y="160" text-anchor="middle" font-size="15" font-weight="700">Dia 3</text>
+        <text x="148" y="180" text-anchor="middle" font-size="12">Recebimento</text>
+      </g>
+      <g>
+        <circle cx="353" cy="115" r="13" style="fill:none;stroke:var(--warn)" stroke-width="4"/>
+        <circle cx="353" cy="115" r="7" style="fill:var(--warn)"/>
+        <text x="353" y="160" text-anchor="middle" font-size="15" font-weight="700">Dia 10</text>
+        <text x="353" y="180" text-anchor="middle" font-size="12">Check-in de uso</text>
+      </g>
+      <g>
+        <circle cx="676" cy="115" r="9" style="fill:var(--acc)"/>
+        <text x="676" y="160" text-anchor="middle" font-size="15" font-weight="700">Dia 21</text>
+        <text x="676" y="180" text-anchor="middle" font-size="12">Reconhecimento</text>
+      </g>
+      <g>
+        <circle cx="881" cy="115" r="9" style="fill:var(--warn)"/>
+        <text x="881" y="160" text-anchor="middle" font-size="15" font-weight="700">Dia 28</text>
+        <text x="881" y="180" text-anchor="middle" font-size="12">Oferta</text>
+      </g>
+    </svg>
+    <p class="foot" style="text-align:center">Dia 10 é o ponto de decisão: as respostas definem o caminho. No kit Beleza, o check-in vai para o dia 10 a 12.</p>
+  </div>
+
+  <h2>O que fazer em cada etapa</h2>
+  <div class="steps">
+    <div class="st"><div class="d">DIA 0</div><h4>Entrega</h4><div class="bub">"Seu kit já saiu! Te chamo quando chegar."</div><span class="tg">Boas-vindas</span></div>
+    <div class="st"><div class="d">DIA 3</div><h4>Recebimento</h4><div class="bub">"Chegou certinho? Qualquer dúvida, me chama."</div><span class="tg">Check de recebimento</span></div>
+    <div class="st"><div class="d">DIA 7</div><h4>Dica de rotina</h4><div class="bub">"Tomar no mesmo horário ajuda a criar o hábito."</div><span class="tg">Educativa</span></div>
+    <div class="st warn"><div class="d">DIA 10</div><h4>Como está a rotina?</h4><div class="bub">"Tem sido fácil encaixar? Algo te incomodou?"</div><span class="tg">Check-in de uso</span></div>
+    <div class="st"><div class="d">DIA 18</div><h4>Percebeu algo?</h4><div class="bub">"Pode me contar do seu jeito, sem pressa."</div><span class="tg">Escuta de feedback</span></div>
+    <div class="st"><div class="d">DIA 21</div><h4>Constância</h4><div class="bub">"Três semanas de cuidado. Parabéns!"</div><span class="tg">Reconhecimento</span></div>
+    <div class="st warn"><div class="d">DIA 24</div><h4>Vai acabar</h4><div class="bub">"Seu kit deve acabar por volta do dia 28. Separo o próximo?"</div><span class="tg">Antecipação</span></div>
+    <div class="st warn"><div class="d">DIA 28</div><h4>Continuidade</h4><div class="bub">"Monto o mesmo kit para a próxima rotina?"</div><span class="tg">Oferta (um toque)</span></div>
+  </div>
+
+  <h2>Quando a resposta é outra</h2>
+  <div class="dev">
+    <div class="dv a"><b>Efeito colateral</b><span>Pausa a venda e encaminha ao suporte. Orienta procurar médico ou farmacêutico.</span></div>
+    <div class="dv b"><b>Dúvida de uso</b><span>Responde com o rótulo. Nunca com dose diferente da embalagem.</span></div>
+    <div class="dv c"><b>Não gostou</b><span>Entende o motivo e oferece troca ou outro produto, não o mesmo kit.</span></div>
+    <div class="dv d"><b>Sem resposta</b><span>Um lembrete em 48h. Depois, segue o ciclo sem mais mensagens.</span></div>
+  </div>
+
+  <h2>Tipos de abordagem</h2>
+  <div class="ab">
+    <div><b>🤝 Boas-vindas</b><i>Logo após o pedido</i></div>
+    <div><b>📦 Check de recebimento</b><i>2 a 3 dias após a entrega</i></div>
+    <div><b>💡 Educativa</b><i>Dica de rotina, sem venda</i></div>
+    <div><b>💬 Check-in de uso</b><i>Pergunta aberta no dia 10</i></div>
+    <div><b>👂 Escuta de feedback</b><i>Entre o dia 15 e o 20</i></div>
+    <div><b>🏅 Reconhecimento</b><i>Só após resposta do check-in</i></div>
+    <div><b>⭐ Prova social</b><i>Depoimento com autorização</i></div>
+    <div><b>⏰ Antecipação</b><i>4 a 6 dias antes do fim</i></div>
+    <div><b>🛒 Oferta de continuidade</b><i>1 a 2 dias antes, um toque</i></div>
+    <div><b>🛡️ Cuidado</b><i>Efeito colateral, sem venda</i></div>
+    <div><b>🔁 Reengajamento</b><i>Sem resposta ou fim sem compra</i></div>
+    <div><b>✅ Regras</b><i>Consentimento, sem promessa, 1 msg por semana</i></div>
+  </div>
+
+  <h2>Conteúdos para o filmaker (ideias para validar)</h2>
+  <div class="cont">
+    <div class="ct"><div><span class="fmt">Reels 30s</span><span class="etp">Dia 0</span></div><h4>O que chega na caixa</h4><p>Unboxing e leitura do rótulo, sem promessa.</p><div class="cuid">Mostrar o rótulo real.</div></div>
+    <div class="ct"><div><span class="fmt">Shorts 30s</span><span class="etp">Dia 3 a 7</span></div><h4>Modo de uso em 30 segundos</h4><p>Cena curta de rotina seguindo o modo de uso da embalagem.</p><div class="cuid">Nunca mostrar dose diferente do rótulo.</div></div>
+    <div class="ct"><div><span class="fmt">Vídeo 60s</span><span class="etp">Dia 10</span></div><h4>Por que o Beleza acaba antes</h4><p>Explica a conta do colágeno (200 g, 3 scoops por dia). Transparência evita susto na recompra.</p><div class="cuid">Só depois de confirmar a dose.</div></div>
+    <div class="ct"><div><span class="fmt">Depoimento 45s</span><span class="etp">Dia 18 a 21</span></div><h4>Relato real de cliente</h4><p>Pessoa conta a rotina com as palavras dela.</p><div class="cuid">Autorização por escrito. Sem resultado prometido.</div></div>
+    <div class="ct"><div><span class="fmt">Carrossel</span><span class="etp">Dia 24</span></div><h4>Quanto dura o seu kit</h4><p>Calendário visual de reposição, por kit.</p><div class="cuid">Depende das durações confirmadas.</div></div>
+    <div class="ct"><div><span class="fmt">Bastidores 40s</span><span class="etp">Mensal</span></div><h4>Como o pedido é preparado</h4><p>Separação, embalagem e envio. Humaniza o atendimento.</p><div class="cuid">Só o que realmente acontece na operação.</div></div>
+  </div>
+
+  <h2>Pendências</h2>
+  <div class="pend">
+    <div class="pd"><i style="background:var(--bad)"></i><div><b>Ômega 3:</b> 60 ou 90 cápsulas?</div></div>
+    <div class="pd"><i style="background:var(--bad)"></i><div><b>Skin Hair:</b> 60 ou 90 cápsulas?</div></div>
+    <div class="pd"><i style="background:var(--warn)"></i><div><b>Colágeno:</b> dose real (13 ou 15 dias?)</div></div>
+    <div class="pd"><i style="background:var(--warn)"></i><div><b>Creatina:</b> dose diária (1 scoop assumido)</div></div>
+    <div class="pd"><i style="background:var(--bad)"></i><div><b>Melatonina e B12:</b> contagem e dose do fabricante</div></div>
+    <div class="pd"><i style="background:var(--mut)"></i><div><b>Vendas por kit:</b> puxar a lista real para personalizar</div></div>
+  </div>
+</main>
+</body>
+</html>
